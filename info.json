@@ -1,12 +1,12 @@
 {
 	"name": "Typesense",
 	"slug": "typesense",
-	"version": "0.1.0",
+	"version": "0.2.0",
 	"author": "<a href=\"https:\/\/github.com\/ramplas\" target=\"_blank\" rel=\"noopener noreferrer\">Ramplas<\/a>",
 	"requires": "4.9.3",
 	"compatibility": [],
 	"download_url": "",
 	"download_link": "",
-	"last_updated": "2026-12-15 00:00am GMT",
+	"last_updated": "2026-12-23 00:00am GMT",
 	"homepage": "https:\/\/github.com\/ramplas\/webuzo-typesense"
 }

@@ -38,6 +38,12 @@ class Typesense_Manager {
 	const MEMORY_ENV = 'TYPESENSE_MEMORY_USED_MAX_PERCENTAGE';
 	const MIN_MEMORY_MB = 512;
 
+	// SHA-256 of the units from earlier releases, marker included. Only these are replaced: any other was
+	// edited by hand. When the template changes, add the hash of the one being replaced.
+	const OLD_UNITS = [
+		'cfd33fa285b2d28d45a12f677f2ca8a731e2946ffa3ee494c1f42adb8c4fac04', // 0.1.0
+	];
+
 	public $base = '/opt/typesense';
 	public $data = '/var/lib/typesense';
 	public $etc = '/etc/typesense';
@@ -68,7 +74,7 @@ class Typesense_Manager {
 				$this->write_cron();
 				$this->run(['systemctl', 'daemon-reload']);
 				$this->run(['systemctl', 'enable', 'typesense-server']);
-				$this->start_service();
+				$this->start_with_current_unit();
 				return typesense_t('Typesense %s reactivated', $this->current_version());
 			}
 
@@ -100,11 +106,7 @@ class Typesense_Manager {
 			$this->step(typesense_t('Configuring the service'), 75);
 			$this->write_env();
 			$this->link_release($release);
-			$template = file_get_contents(dirname(__DIR__).'/templates/typesense-server.service');
-			if($template === false){
-				throw new RuntimeException(typesense_t('Could not read the service template.'));
-			}
-			$this->write_file($this->unit, self::MARKER."\n".$template, 0644);
+			$this->write_file($this->unit, $this->unit_content(), 0644);
 			$this->write_cron();
 			$this->run(['systemctl', 'daemon-reload']);
 			$this->run(['systemctl', 'enable', 'typesense-server']);
@@ -363,7 +365,7 @@ class Typesense_Manager {
 				$this->stop_service();
 			}
 			if($action !== 'stop'){
-				$this->start_service();
+				$this->start_with_current_unit();
 			}
 			return $action === 'stop' ? typesense_t('Service stopped') : typesense_t('Service running');
 		});
@@ -826,6 +828,39 @@ class Typesense_Manager {
 			if($free !== false && $free < $needed){
 				throw new RuntimeException(typesense_t('Not enough space in %s: %s MB free are needed.', $dir, ceil($needed / 1048576)));
 			}
+		}
+	}
+
+	private function unit_content(){
+		$template = file_get_contents(dirname(__DIR__).'/templates/typesense-server.service');
+		if($template === false){
+			throw new RuntimeException(typesense_t('Could not read the service template.'));
+		}
+		return self::MARKER."\n".$template;
+	}
+
+	// Brings the unit of earlier releases up to date. If it is already running, it waits for the next restart.
+	private function start_with_current_unit(){
+		$old = (string) file_get_contents($this->unit);
+		if(!in_array(hash('sha256', $old), self::OLD_UNITS, true) || $this->active()){
+			$this->start_service();
+			return;
+		}
+		$new = $this->unit_content();
+		try{
+			$this->write_file($this->unit, $new, 0644);
+			$this->run(['systemctl', 'daemon-reload']);
+			$this->start_service();
+		}catch(Throwable $e){
+			try{
+				$this->run(['systemctl', 'stop', 'typesense-server'], false);
+				$this->write_file($this->unit, $old, 0644);
+				$this->run(['systemctl', 'daemon-reload']);
+				$this->start_service();
+			}catch(Throwable $r){
+				throw new RuntimeException(typesense_t('The new service configuration failed (%s) and Typesense did not start with the previous one either (%s).', $e->getMessage(), $r->getMessage()));
+			}
+			throw new RuntimeException(typesense_t('Typesense is running with the previous service configuration, because the new one failed. Reason: %s', $e->getMessage()));
 		}
 	}
 

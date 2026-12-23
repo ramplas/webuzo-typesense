@@ -125,6 +125,16 @@ and gives full control.
 - Keys never travel in command lines, messages or task names.
 - Typesense does not publish SHA-256 sums. The plugin checks the MD5 included in the download, which detects
   damage; authenticity depends on HTTPS.
+- Typesense runs as its own user, without privileges or access to devices, and can only write to
+  `/var/lib/typesense` and its private temporary folder. If you installed the plugin before 0.2.0, press **Restart**
+  once to apply this. If Typesense does not start that way, the previous configuration is restored.
+- A service file you edited by hand is not changed. To allow another folder, for example for snapshots, run
+  `systemctl edit typesense-server`, add these lines and restart Typesense:
+
+  ```ini
+  [Service]
+  ReadWritePaths=/path/to/folder
+  ```
 
 ## Command line
 
