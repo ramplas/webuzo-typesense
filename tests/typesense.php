@@ -113,6 +113,17 @@ $m = fresh(false); file_put_contents($m->unit, 'ajeno'); ok(fails([$m, 'install'
 $m = fresh(false); mkdir($m->data); touch($m->data.'/x'); ok(fails([$m, 'install'], 'ya contiene datos'), 'respeta datos ajenos');
 $m = fresh(false); $m->port = 8107; ok(fails([$m, 'install'], '8107'), 'detecta el puerto ocupado');
 
+// ---- Unidad de systemd
+$m = fresh(); $new = file_get_contents($m->unit);
+$old = Typesense_Manager::MARKER."\n".preg_replace('/^ProtectSystem=strict\n.*?(?=\n\[Install\])/ms', "ProtectSystem=full\n", substr($new, strlen(Typesense_Manager::MARKER) + 1));
+ok(strpos($new, "\nProtectSystem=strict\nReadWritePaths=/var/lib/typesense\n") && hash('sha256', $old) === Typesense_Manager::OLD_UNITS[0] && !in_array(hash('sha256', $new), Typesense_Manager::OLD_UNITS, true), 'instala la unidad reforzada y reconoce la de 0.1.0');
+file_put_contents($m->unit, $old); $m->check(); $m->service('start'); ok(file_get_contents($m->unit) === $old && $m->on, 'comprobar o iniciar algo ya en marcha no cambia la unidad');
+$m->fail = ['systemctl start']; ok(fails(function() use ($m){ $m->service('restart'); }, 'configuración anterior') && file_get_contents($m->unit) === $old && $m->on, 'si la unidad nueva no arranca, vuelve la anterior');
+$m->calls = []; $m->service('restart'); $c = array_values(preg_grep('/^systemctl (stop|daemon-reload|start)/', $m->calls));
+ok(file_get_contents($m->unit) === $new && $m->on && docs($m) === 'originales' && $c === ['systemctl stop typesense-server', 'systemctl daemon-reload', 'systemctl start typesense-server'], 'reiniciar pone al día la unidad de 0.1.0');
+file_put_contents($m->unit, $old); $m->deactivate(); $m->install(); ok(file_get_contents($m->unit) === $new && $m->on, 'reactivar también la pone al día');
+file_put_contents($m->unit, $old."# mía\n"); $m->service('restart'); ok(file_get_contents($m->unit) === $old."# mía\n" && $m->on, 'respeta una unidad editada a mano');
+
 // ---- Versión de Webuzo
 foreach([['4.9.2'], ['4.9'], ['Webuzo version : 3.10.1'], ['Webuzo', 'v4.8.12']] as $old){ $m = fresh(false); $m->webuzo = $old; ok(fails([$m, 'install'], 'necesita Webuzo 4.9.3') && !is_file($m->unit) && !is_dir($m->data) && !$m->downloads && $m->state()['operation']['status'] === 'error', 'no instala en '.json_encode($old)); }
 foreach([['4.9.3'], ['4.9.10'], ['Webuzo Version: 4.10'], ['', 'v5.0.0 '], ['4.9.3', '4.9.3']] as $new){ $m = fresh(false); $m->webuzo = $new; $m->install(); ok($m->on, 'instala en '.json_encode($new)); }

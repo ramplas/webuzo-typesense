@@ -127,6 +127,16 @@ legible solo por root, y da control total.
 - Las claves nunca pasan por líneas de comandos, mensajes ni nombres de tareas.
 - Typesense no publica SHA-256. El plugin comprueba el MD5 incluido en la descarga, que detecta daños; la
   autenticidad depende de HTTPS.
+- Typesense funciona con un usuario propio, sin privilegios ni acceso a dispositivos, y solo puede escribir en
+  `/var/lib/typesense` y en su carpeta temporal privada. Si instalaste el plugin antes de la 0.2.0, pulsa **Reiniciar**
+  una vez para aplicarlo. Si Typesense no arranca así, se restaura la configuración anterior.
+- Si editaste a mano el archivo del servicio, no se cambia. Para permitir otra carpeta, por ejemplo para snapshots,
+  ejecuta `systemctl edit typesense-server`, añade estas líneas y reinicia Typesense:
+
+  ```ini
+  [Service]
+  ReadWritePaths=/ruta/de/la/carpeta
+  ```
 
 ## Línea de comandos
 

@@ -24,9 +24,56 @@ jobs:
       - name: Run the tests
         run: docker run --rm -v "$PWD:/app:ro" -w /app php:${{ matrix.php }}-cli php tests/typesense.php
 
+  # The simulated tests cannot tell whether the sandbox blocks something Typesense needs
+  service:
+    runs-on: ubuntu-latest
+    name: Real service
+    env:
+      TYPESENSE: '30.2'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install Typesense with the plugin's unit
+        run: |
+          sudo useradd --system --user-group --no-create-home --home-dir /var/lib/typesense --shell /sbin/nologin typesense
+          sudo install -d -m 0700 -o typesense -g typesense /var/lib/typesense
+          sudo install -d -m 0700 /etc/typesense
+          sudo install -d /opt/typesense/current
+          curl -fsSL "https://dl.typesense.org/releases/$TYPESENSE/typesense-server-$TYPESENSE-linux-amd64.tar.gz" \
+            | sudo tar -xz -C /opt/typesense/current --no-same-owner typesense-server
+          printf '%s\n' TYPESENSE_API_KEY=test TYPESENSE_DATA_DIR=/var/lib/typesense \
+            TYPESENSE_API_ADDRESS=127.0.0.1 TYPESENSE_API_PORT=8108 \
+            TYPESENSE_PEERING_ADDRESS=127.0.0.1 TYPESENSE_PEERING_PORT=8107 \
+            TYPESENSE_MEMORY_USED_MAX_PERCENTAGE=93 | sudo tee /etc/typesense/env >/dev/null
+          sudo cp templates/typesense-server.service /etc/systemd/system/
+          sudo systemctl daemon-reload
+      - name: Write, search, take a snapshot and restart
+        run: |
+          api() { curl -fsS --max-time 30 -H 'X-TYPESENSE-API-KEY: test' "$@"; }
+          url=http://127.0.0.1:8108
+          healthy() { for _ in $(seq 60); do curl -fs "$url/health" && return; sleep 1; done; return 1; }
+          found() { api "$url/collections/t/documents/search?q=shirt&query_by=name" | jq -e '.found == 1'; }
+          sudo systemctl start typesense-server
+          healthy
+          api "$url/collections" -d '{"name":"t","fields":[{"name":"name","type":"string"}]}'
+          api "$url/collections/t/documents" -d '{"id":"1","name":"Red shirt"}'
+          found
+          api -X POST "$url/operations/snapshot?snapshot_path=/var/lib/typesense/snapshot-test" | jq -e .success
+          api "$url/metrics.json" | jq -e '.system_memory_total_bytes | tonumber > 0'
+          sudo systemctl restart typesense-server
+          healthy
+          found
+          test "$(systemctl show -p NRestarts --value typesense-server)" = 0
+      - name: Show the service log and its exposure
+        if: always()
+        run: |
+          sudo journalctl -u typesense-server --no-pager -n 100
+          systemd-analyze security typesense-server --no-pager || true
+
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: test
+    needs: [test, service]
     runs-on: ubuntu-latest
     permissions:
       contents: write

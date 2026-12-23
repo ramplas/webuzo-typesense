@@ -10,6 +10,8 @@ return [
 	'Looking for the latest stable version' => 'Buscando la última versión estable',
 	'Configuring the service' => 'Configurando el servicio',
 	'Could not read the service template.' => 'No se pudo leer la plantilla del servicio.',
+	'The new service configuration failed (%s) and Typesense did not start with the previous one either (%s).' => 'Falló la configuración nueva del servicio (%s) y Typesense tampoco arrancó con la anterior (%s).',
+	'Typesense is running with the previous service configuration, because the new one failed. Reason: %s' => 'Typesense funciona con la configuración anterior del servicio, porque la nueva falló. Motivo: %s',
 	'Starting up Typesense' => 'Arrancando Typesense',
 	'Typesense %s installed' => 'Typesense %s instalado',
 	'Typesense is not responding. It must be running before you update.' => 'Typesense no responde. Debe estar funcionando antes de actualizar.',

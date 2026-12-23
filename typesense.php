@@ -1,7 +1,7 @@
 <?php
 /*
 Plugin Name: Typesense
-Version: 0.1.0
+Version: 0.2.0
 Description: Install, update, back up and manage Typesense
 License: MIT
 */
